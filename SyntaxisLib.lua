@@ -1,11 +1,11 @@
 -- ==============================================================================
--- [ SYNTAXIS GUI LIBRARY v2.3.0 - PUBLIC ENTRYPOINT ]
+-- [ SYNTAXIS GUI LIBRARY v2.4.0 - PUBLIC ENTRYPOINT ]
 -- Repository: https://github.com/quantumdingle123/GUILib
--- Architecture: Modular (Themes, Animations, Utils, Modals, Components, Panels, Window, Loader, StatusBar)
+-- Architecture: Modular (Themes, Animations, Utils, Modals, Components, Panels, Window, Loader, StatusBar, ESP, FOV)
 -- ==============================================================================
 
 local SyntaxisLib = {
-    Version = "2.3.0",
+    Version = "2.4.0",
     RepoBaseUrl = "https://raw.githubusercontent.com/quantumdingle123/GUILib/main/src/"
 }
 
@@ -136,9 +136,37 @@ if okStatusBar and statusBarMod then
 elseif not okStatusBar then
     warn("[SyntaxisLib] Optional module StatusBar unavailable: " .. tostring(statusBarMod))
 end
+local okESP, espMod = pcall(loadModule, "ESP")
+if okESP and espMod then
+    SyntaxisLib.ESP = espMod
+elseif not okESP then
+    warn("[SyntaxisLib] Optional module ESP unavailable: " .. tostring(espMod))
+end
+local okFOV, fovMod = pcall(loadModule, "FOV")
+if okFOV and fovMod then
+    SyntaxisLib.FOV = fovMod
+elseif not okFOV then
+    warn("[SyntaxisLib] Optional module FOV unavailable: " .. tostring(fovMod))
+end
 
 function SyntaxisLib:CreateLoader(config)
     return self.Loader.new(self, config)
+end
+
+function SyntaxisLib:CreateESP(config)
+    if not self.ESP then
+        warn("[SyntaxisLib] ESP module is not loaded.")
+        return nil
+    end
+    return self.ESP.new(self, config)
+end
+
+function SyntaxisLib:CreateFOV(config)
+    if not self.FOV then
+        warn("[SyntaxisLib] FOV module is not loaded.")
+        return nil
+    end
+    return self.FOV.new(self, config)
 end
 
 function SyntaxisLib:CreateWindow(config)

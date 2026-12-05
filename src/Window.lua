@@ -1033,6 +1033,9 @@ function Window:Create(lib, config)
 
     local function applyThemeVisuals(t, isLiveTick, displayName)
         ctx.ActiveTheme = t
+        if lib then
+            lib._ActiveTheme = t
+        end
 
         topTxt.TextColor3 = Color3.new(1, 1, 1)
         pageLbl.TextColor3 = Color3.new(1, 1, 1)
@@ -1125,6 +1128,10 @@ function Window:Create(lib, config)
                     if now - lastTick < 0.04 then return end
                     lastTick = now
                     local liveSnap = Themes:GetRainbowSnapshot(now * 0.16)
+                    ctx.ActiveTheme = liveSnap
+                    if lib then
+                        lib._ActiveTheme = liveSnap
+                    end
                     local liveOrbAccent = resolveOrbAccent(liveSnap)
                     tglStr.Color = liveOrbAccent
                     if shouldTintOrbIcon then
@@ -1132,6 +1139,9 @@ function Window:Create(lib, config)
                     end
                     if statusBar and type(statusBar.ApplyThemeColors) == "function" then
                         statusBar:ApplyThemeColors(liveSnap)
+                    end
+                    for _, subFn in ipairs(sharedState.themeSubscribers) do
+                        pcall(subFn, liveSnap, true)
                     end
                     return
                 end
@@ -1962,10 +1972,18 @@ function Window:Create(lib, config)
         if mainUI then
             pcall(function() mainUI:Destroy() end)
         end
+        if lib and lib._ActiveWindow == WinObj then
+            lib._ActiveWindow = nil
+        end
     end
 
     if (not deferInitialBlur) and (sharedState.isOpn == true) and frm.Visible then
         syncWindowBlur(false)
+    end
+
+    if lib then
+        lib._ActiveWindow = WinObj
+        lib._ActiveTheme = ctx.ActiveTheme
     end
 
     return WinObj
