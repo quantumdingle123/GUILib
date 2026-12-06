@@ -156,6 +156,7 @@ function ScheduleIsland.new(lib, config)
     self._running = false
     self._paused = false
     self._expanded = false
+    self._editing = false
     self._visible = (config.Visible ~= false) and (config.Enabled ~= false)
     self._loop = (config.Loop ~= false)
     self._hideWhenIdle = (config.HideWhenIdle == true)
@@ -163,6 +164,7 @@ function ScheduleIsland.new(lib, config)
     self._onTaskChanged = config.OnTaskChanged
     self._onPauseChanged = config.OnPauseChanged
     self._onQueueComplete = config.OnQueueComplete
+    self._onReorder = config.OnReorder
     self._manualMode = false
     self._manualNextName = nil
 
@@ -553,10 +555,76 @@ function ScheduleIsland:_buildUI()
         end
         durLbl.Parent = row
 
-        self._queueRows[i] = { Row = row, Idx = idxLbl, Name = nameLbl, Dur = durLbl }
+        local moveWrap = Instance.new("Frame")
+        moveWrap.Name = "MoveControls"
+        moveWrap.AnchorPoint = Vector2.new(1, 0.5)
+        moveWrap.Position = UDim2.new(1, -5, 0.5, 0)
+        moveWrap.Size = UDim2.new(0, 42, 0, 17)
+        moveWrap.BackgroundTransparency = 1
+        moveWrap.Visible = false
+        moveWrap.ZIndex = 7
+        moveWrap.Parent = row
+
+        local function makeMoveBtn(bName, glyph, xOff)
+            local mb = Instance.new("TextButton")
+            mb.Name = bName
+            mb.Position = UDim2.new(0, xOff, 0, 0)
+            mb.Size = UDim2.new(0, 19, 1, 0)
+            mb.BackgroundColor3 = self._btnBg
+            mb.BackgroundTransparency = 0.18
+            mb.BorderSizePixel = 0
+            mb.AutoButtonColor = false
+            mb.Font = Enum.Font.GothamBold
+            mb.TextSize = 11
+            mb.TextColor3 = Color3.fromRGB(255, 255, 255)
+            mb.Text = glyph
+            mb.ZIndex = 7
+            local mc = Instance.new("UICorner")
+            mc.CornerRadius = UDim.new(0, 5)
+            mc.Parent = mb
+            local ms = Instance.new("UIStroke")
+            ms.Thickness = 1
+            ms.Color = self._strokeCol
+            ms.Transparency = 0.52
+            ms.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            ms.Parent = mb
+            mb.Parent = moveWrap
+            mb.MouseEnter:Connect(function()
+                if mb.Active then
+                    self:_tween(mb, TWEEN_FAST, { BackgroundColor3 = self._btnHover, BackgroundTransparency = 0.04 })
+                end
+            end)
+            mb.MouseLeave:Connect(function()
+                self:_tween(mb, TWEEN_FAST, { BackgroundColor3 = self._btnBg, BackgroundTransparency = 0.18 })
+            end)
+            return mb, ms
+        end
+
+        local upBtn, upStroke = makeMoveBtn("MoveUp", "^", 0)
+        local downBtn, downStroke = makeMoveBtn("MoveDown", "v", 23)
+
+        local slotIdx = i
+        upBtn.MouseButton1Click:Connect(function()
+            self:_moveQueueRow(slotIdx, -1)
+        end)
+        downBtn.MouseButton1Click:Connect(function()
+            self:_moveQueueRow(slotIdx, 1)
+        end)
+
+        self._queueRows[i] = {
+            Row = row,
+            Idx = idxLbl,
+            Name = nameLbl,
+            Dur = durLbl,
+            MoveWrap = moveWrap,
+            UpBtn = upBtn,
+            UpStroke = upStroke,
+            DownBtn = downBtn,
+            DownStroke = downStroke,
+        }
     end
 
-    -- Bottom Action Buttons: Pause/Resume & Skip
+    -- Bottom Action Buttons: Pause/Resume, Skip >, and Edit (with clean spacing)
     local actions = Instance.new("Frame")
     actions.Name = "ActionRow"
     actions.AnchorPoint = Vector2.new(0, 1)
@@ -566,11 +634,11 @@ function ScheduleIsland:_buildUI()
     actions.ZIndex = 6
     actions.Parent = drawer
 
-    local function makeActionBtn(name, text, xScale, xOffset)
+    local function makeActionBtn(name, text, xScale, xOffset, wScale, wOffset)
         local btn = Instance.new("TextButton")
         btn.Name = name
         btn.Position = UDim2.new(xScale, xOffset, 0, 0)
-        btn.Size = UDim2.new(0.5, -4, 1, 0)
+        btn.Size = UDim2.new(wScale, wOffset, 1, 0)
         btn.BackgroundColor3 = self._btnBg
         btn.BackgroundTransparency = 0.12
         btn.BorderSizePixel = 0
@@ -592,16 +660,19 @@ function ScheduleIsland:_buildUI()
         btn.Parent = actions
 
         btn.MouseEnter:Connect(function()
+            if name == "EditButton" and self._editing then return end
             self:_tween(btn, TWEEN_FAST, { BackgroundColor3 = self._btnHover, BackgroundTransparency = 0.02 })
         end)
         btn.MouseLeave:Connect(function()
+            if name == "EditButton" and self._editing then return end
             self:_tween(btn, TWEEN_FAST, { BackgroundColor3 = self._btnBg, BackgroundTransparency = 0.12 })
         end)
         return btn, bs
     end
 
-    self._pauseBtn, self._pauseStroke = makeActionBtn("PauseButton", "Pause", 0, 0)
-    self._skipBtn, self._skipStroke = makeActionBtn("SkipButton", "Skip >", 0.5, 4)
+    self._pauseBtn, self._pauseStroke = makeActionBtn("PauseButton", "Pause", 0, 0, 0.37, -4)
+    self._skipBtn, self._skipStroke = makeActionBtn("SkipButton", "Skip >", 0.37, 2, 0.37, -4)
+    self._editBtn, self._editStroke = makeActionBtn("EditButton", "Edit", 0.74, 4, 0.26, -4)
 
     -- Tactile iOS press squish -> spring release into expand/collapse
     headerBtn.MouseButton1Down:Connect(function()
@@ -624,6 +695,10 @@ function ScheduleIsland:_buildUI()
 
     self._skipBtn.MouseButton1Click:Connect(function()
         self:Skip()
+    end)
+
+    self._editBtn.MouseButton1Click:Connect(function()
+        self:SetEditing(not self._editing)
     end)
 end
 
@@ -683,6 +758,14 @@ function ScheduleIsland:ApplyTheme(theme)
     for _, r in ipairs(self._queueRows) do
         r.Idx.TextColor3 = accent
         r.Dur.TextColor3 = subText
+        if r.UpBtn then
+            r.UpBtn.BackgroundColor3 = self._btnBg
+            r.UpStroke.Color = strokeCol
+        end
+        if r.DownBtn then
+            r.DownBtn.BackgroundColor3 = self._btnBg
+            r.DownStroke.Color = strokeCol
+        end
     end
     if self._pauseBtn then
         self._pauseBtn.BackgroundColor3 = self._btnBg
@@ -691,6 +774,10 @@ function ScheduleIsland:ApplyTheme(theme)
     if self._skipBtn then
         self._skipBtn.BackgroundColor3 = self._btnBg
         self._skipStroke.Color = strokeCol
+    end
+    if self._editBtn then
+        self._editBtn.BackgroundColor3 = self._editing and accent or self._btnBg
+        self._editStroke.Color = self._editing and accent2 or strokeCol
     end
 end
 
@@ -775,6 +862,9 @@ function ScheduleIsland:SetExpanded(expanded)
             end)
         end
     else
+        if self._editing then
+            self:SetEditing(false)
+        end
         -- Fade drawer content out cleanly BEFORE capsule finishes shrinking (no clipped text!)
         if self._drawer then
             self:_tween(self._drawer, TWEEN_CONTENT_OUT, { GroupTransparency = 1 })
@@ -810,24 +900,115 @@ function ScheduleIsland:_pulseHandoff()
     end
 end
 
+function ScheduleIsland:SetEditing(editing)
+    editing = (editing == true)
+    if self._editing == editing then return end
+    self._editing = editing
+
+    if self._editBtn then
+        self._editBtn.Text = editing and "Done" or "Edit"
+        self:_tween(self._editBtn, TWEEN_FAST, {
+            BackgroundColor3 = editing and self._accent or self._btnBg,
+            BackgroundTransparency = editing and 0.04 or 0.12,
+        })
+        if self._editStroke then
+            self._editStroke.Color = editing and self._accent2 or self._strokeCol
+        end
+    end
+    self:_refreshQueueRows()
+end
+
+function ScheduleIsland:IsEditing()
+    return self._editing == true
+end
+
+function ScheduleIsland:_moveQueueRow(rowSlot, delta)
+    if not self._editing then return end
+    local targetSlot = rowSlot + delta
+    if targetSlot < 1 or targetSlot > 3 then return end
+    local idxA = self:_getNextIndex(rowSlot)
+    local idxB = self:_getNextIndex(targetSlot)
+    if not idxA or not idxB or idxA == idxB then return end
+
+    -- Swap tasks in queue
+    self._queue[idxA], self._queue[idxB] = self._queue[idxB], self._queue[idxA]
+    self:_refreshDisplay()
+
+    -- Smooth 180ms swap slide animation + subtle highlight pulse on the moved row
+    local rowMoved = self._queueRows[targetSlot]
+    local rowOther = self._queueRows[rowSlot]
+    local yFrom = (rowSlot - 1) * 23
+    local yTo = (targetSlot - 1) * 23
+    if rowMoved and rowMoved.Row then
+        rowMoved.Row.Position = UDim2.new(0, 0, 0, yFrom)
+        rowMoved.Row.BackgroundColor3 = self._accent
+        rowMoved.Row.BackgroundTransparency = 0.72
+        self:_tween(rowMoved.Row, TWEEN_CONTENT_IN, {
+            Position = UDim2.new(0, 0, 0, yTo),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.94,
+        })
+    end
+    if rowOther and rowOther.Row then
+        rowOther.Row.Position = UDim2.new(0, 0, 0, yTo)
+        self:_tween(rowOther.Row, TWEEN_CONTENT_IN, {
+            Position = UDim2.new(0, 0, 0, yFrom),
+        })
+    end
+
+    if type(self._onReorder) == "function" then
+        local names = {}
+        for _, t in ipairs(self._queue) do
+            table.insert(names, t.Name)
+        end
+        pcall(self._onReorder, names, self._queue)
+    end
+end
+
 function ScheduleIsland:_refreshQueueRows()
-    local any = false
+    local visibleCount = 0
+    for i = 1, 3 do
+        if self:_getNextIndex(i) ~= nil then
+            visibleCount = visibleCount + 1
+        end
+    end
+    local isEdit = (self._editing == true) and (visibleCount > 1)
     for i = 1, 3 do
         local rowInfo = self._queueRows[i]
         local idx = self:_getNextIndex(i)
         if idx and self._queue[idx] then
-            any = true
             local t = self._queue[idx]
             rowInfo.Row.Visible = true
             rowInfo.Idx.Text = "#" .. (i + 1)
             rowInfo.Name.Text = t.Name
+            rowInfo.Name.Size = isEdit and UDim2.new(1, -76, 1, 0) or UDim2.new(1, -86, 1, 0)
             rowInfo.Dur.Text = t.Duration and formatClock(t.Duration) or "Live"
+            rowInfo.Dur.Visible = not isEdit
+            if rowInfo.MoveWrap then
+                rowInfo.MoveWrap.Visible = isEdit
+                if isEdit then
+                    local canUp = (i > 1)
+                    local canDown = (i < visibleCount)
+                    rowInfo.UpBtn.Active = canUp
+                    rowInfo.UpBtn.TextTransparency = canUp and 0 or 0.65
+                    rowInfo.UpBtn.BackgroundTransparency = canUp and 0.18 or 0.65
+                    rowInfo.DownBtn.Active = canDown
+                    rowInfo.DownBtn.TextTransparency = canDown and 0 or 0.65
+                    rowInfo.DownBtn.BackgroundTransparency = canDown and 0.18 or 0.65
+                end
+            end
         else
             rowInfo.Row.Visible = false
         end
     end
     if self._upNextHdr then
-        self._upNextHdr.Text = any and "UP NEXT" or "QUEUE EMPTY"
+        if visibleCount == 0 then
+            self._upNextHdr.Text = "QUEUE EMPTY"
+        elseif isEdit then
+            self._upNextHdr.Text = "EDIT ORDER"
+        else
+            self._upNextHdr.Text = "UP NEXT"
+        end
     end
 end
 
