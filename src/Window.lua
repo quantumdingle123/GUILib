@@ -1748,7 +1748,7 @@ function Window:Create(lib, config)
         antiAfkLbl.TextSize = 12
         antiAfkLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
         antiAfkLbl.TextXAlignment = Enum.TextXAlignment.Left
-        antiAfkLbl.Text = "Anti-AFK (Idle Protection)"
+        antiAfkLbl.Text = "Anti-AFK"
 
         local antiAfkTrack = Instance.new("Frame", antiAfkBox)
         antiAfkTrack.Name = "SwitchTrack"

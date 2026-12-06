@@ -56,6 +56,12 @@ end
 
 local function formatClock(sec)
     sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
+    if sec >= 3600 then
+        local hrs = math.floor(sec / 3600)
+        local mins = math.floor((sec % 3600) / 60)
+        local rem = sec % 60
+        return string.format("%02d:%02d:%02d", hrs, mins, rem)
+    end
     local mins = math.floor(sec / 60)
     local rem = sec % 60
     return string.format("%02d:%02d", mins, rem)
@@ -340,7 +346,7 @@ function ScheduleIsland:_buildUI()
     local titleLbl = Instance.new("TextLabel")
     titleLbl.Name = "ActiveTitle"
     titleLbl.Position = UDim2.new(0, 0, 0, 0)
-    titleLbl.Size = UDim2.new(1, -58, 0, 17)
+    titleLbl.Size = UDim2.new(1, -72, 0, 17)
     titleLbl.BackgroundTransparency = 1
     titleLbl.Font = Enum.Font.GothamBold
     titleLbl.TextSize = 13
@@ -353,12 +359,12 @@ function ScheduleIsland:_buildUI()
     titleLbl.Parent = textBox
     self._titleLbl = titleLbl
 
-    -- Top line right: Fixed-width tabular monospace Countdown Timer (zero digit jitter!)
+    -- Top line right: Fixed-width tabular monospace Countdown Timer (fits HH:MM:SS cleanly)
     local timerLbl = Instance.new("TextLabel")
     timerLbl.Name = "TimerLabel"
     timerLbl.AnchorPoint = Vector2.new(1, 0)
     timerLbl.Position = UDim2.new(1, 0, 0, 0)
-    timerLbl.Size = UDim2.new(0, 54, 0, 17)
+    timerLbl.Size = UDim2.new(0, 68, 0, 17)
     timerLbl.BackgroundTransparency = 1
     timerLbl.Font = Enum.Font.RobotoMono
     timerLbl.TextSize = 12
@@ -521,7 +527,7 @@ function ScheduleIsland:_buildUI()
 
         local nameLbl = Instance.new("TextLabel")
         nameLbl.Position = UDim2.new(0, 26, 0, 0)
-        nameLbl.Size = UDim2.new(1, -72, 1, 0)
+        nameLbl.Size = UDim2.new(1, -86, 1, 0)
         nameLbl.BackgroundTransparency = 1
         nameLbl.Font = Enum.Font.GothamMedium
         nameLbl.TextSize = 11
@@ -534,7 +540,7 @@ function ScheduleIsland:_buildUI()
         local durLbl = Instance.new("TextLabel")
         durLbl.AnchorPoint = Vector2.new(1, 0)
         durLbl.Position = UDim2.new(1, -7, 0, 0)
-        durLbl.Size = UDim2.new(0, 44, 1, 0)
+        durLbl.Size = UDim2.new(0, 56, 1, 0)
         durLbl.BackgroundTransparency = 1
         durLbl.Font = Enum.Font.RobotoMono
         durLbl.TextSize = 10
@@ -1010,6 +1016,7 @@ function ScheduleIsland:SetQueue(tasks, autoStart)
     self._manualNextName = nil
     local oldCur = self._queue[self._currentIndex]
     local oldName = oldCur and oldCur.Name or nil
+    local oldDuration = oldCur and oldCur.Duration or nil
 
     local normalized = {}
     if type(tasks) == "table" then
@@ -1040,6 +1047,9 @@ function ScheduleIsland:SetQueue(tasks, autoStart)
     end
     if foundIdx then
         self._currentIndex = foundIdx
+        if self._queue[foundIdx].Duration ~= oldDuration then
+            self._elapsed = 0
+        end
     else
         self._currentIndex = 1
         self._elapsed = 0
