@@ -1704,7 +1704,7 @@ function Window:Create(lib, config)
         setPg.Visible = (idx == 1)
 
         local thmScrl = Instance.new("ScrollingFrame", setPg)
-        thmScrl.Size = UDim2.new(1, 0, 1, -94)
+        thmScrl.Size = UDim2.new(1, 0, 1, -132)
         thmScrl.BackgroundTransparency = 1
         thmScrl.BorderSizePixel = 0
         thmScrl.ScrollBarThickness = 3
@@ -1721,6 +1721,103 @@ function Window:Create(lib, config)
         thmGrid.CellPadding = UDim2.new(0, 8, 0, 6)
         thmGrid.CellSize = UDim2.new(0.5, -4, 0, 29)
         thmGrid.SortOrder = Enum.SortOrder.LayoutOrder
+
+        -- Built-in Toggleable Anti-AFK Card (PC & Mobile, anti-cheat safe)
+        local antiAfkBox = Instance.new("Frame", setPg)
+        antiAfkBox.Name = "AntiAFKCard"
+        antiAfkBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        antiAfkBox.BackgroundTransparency = 0.03
+        antiAfkBox.Position = UDim2.new(0, 0, 1, -126)
+        antiAfkBox.Size = UDim2.new(1, 0, 0, 34)
+        antiAfkBox.BorderSizePixel = 0
+        antiAfkBox.ClipsDescendants = true
+        Utils:RoundCorner(antiAfkBox, 12)
+        local antiAfkGrad = Utils:MakeGradient(antiAfkBox, 135)
+        antiAfkGrad.Color = ctx.ActiveTheme.Topbar
+        local antiAfkStr = applyBorderStroke(Instance.new("UIStroke", antiAfkBox))
+        antiAfkStr.Thickness = 1
+        antiAfkStr.Color = mutedStroke(ctx.ActiveTheme.Stroke, 0.55)
+        antiAfkStr.Transparency = 0.38
+
+        local antiAfkLbl = Instance.new("TextLabel", antiAfkBox)
+        antiAfkLbl.Name = "AntiAFKTitle"
+        antiAfkLbl.BackgroundTransparency = 1
+        antiAfkLbl.Position = UDim2.new(0, 10, 0, 0)
+        antiAfkLbl.Size = UDim2.new(1, -72, 1, 0)
+        antiAfkLbl.Font = Enum.Font.GothamMedium
+        antiAfkLbl.TextSize = 12
+        antiAfkLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        antiAfkLbl.TextXAlignment = Enum.TextXAlignment.Left
+        antiAfkLbl.Text = "Anti-AFK (Idle Protection)"
+
+        local antiAfkTrack = Instance.new("Frame", antiAfkBox)
+        antiAfkTrack.Name = "SwitchTrack"
+        antiAfkTrack.AnchorPoint = Vector2.new(1, 0.5)
+        antiAfkTrack.Position = UDim2.new(1, -10, 0.5, 0)
+        antiAfkTrack.Size = UDim2.new(0, 38, 0, 20)
+        antiAfkTrack.BackgroundColor3 = ctx.ActiveTheme.SwitchOff or Color3.fromRGB(24, 32, 48)
+        antiAfkTrack.BorderSizePixel = 0
+        antiAfkTrack:SetAttribute("NoTrans", true)
+        Utils:RoundCorner(antiAfkTrack, 999)
+
+        local antiAfkKnob = Instance.new("Frame", antiAfkTrack)
+        antiAfkKnob.Name = "Knob"
+        antiAfkKnob.AnchorPoint = Vector2.new(0, 0.5)
+        antiAfkKnob.Position = UDim2.new(0, 2, 0.5, 0)
+        antiAfkKnob.Size = UDim2.new(0, 16, 0, 16)
+        antiAfkKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        antiAfkKnob.BorderSizePixel = 0
+        antiAfkKnob:SetAttribute("NoTrans", true)
+        Utils:RoundCorner(antiAfkKnob, 999)
+
+        local antiAfkBtn = Instance.new("TextButton", antiAfkBox)
+        antiAfkBtn.Name = "AntiAFKToggleButton"
+        antiAfkBtn.Size = UDim2.fromScale(1, 1)
+        antiAfkBtn.BackgroundTransparency = 1
+        antiAfkBtn.Text = ""
+        antiAfkBtn.AutoButtonColor = false
+        antiAfkBtn.ZIndex = 4
+
+        local function syncAntiAfkVisual(state, mode, animate)
+            local thm = ctx.ActiveTheme or activeTheme
+            local targetBg = state and (thm.Accent or Color3.fromRGB(64, 168, 255)) or (thm.SwitchOff or Color3.fromRGB(24, 32, 48))
+            local targetPos = state and UDim2.new(1, -18, 0.5, 0) or UDim2.new(0, 2, 0.5, 0)
+            if animate then
+                Animations:Tween(antiAfkTrack, Animations.Fast, { BackgroundColor3 = targetBg })
+                Animations:Tween(antiAfkKnob, Animations.Fast, { Position = targetPos })
+            else
+                antiAfkTrack.BackgroundColor3 = targetBg
+                antiAfkKnob.Position = targetPos
+            end
+        end
+
+        syncAntiAfkVisual(WinObj:IsAntiAFKEnabled(), WinObj:GetAntiAFKMode(), false)
+
+        table.insert(sharedState.themeSubscribers, function(t)
+            if not ctx.IsAlive then return end
+            antiAfkGrad.Color = t.Topbar
+            antiAfkStr.Color = mutedStroke(t.Stroke, 0.55)
+            local isOn = WinObj:IsAntiAFKEnabled()
+            antiAfkTrack.BackgroundColor3 = isOn and (t.Accent or Color3.fromRGB(64, 168, 255)) or (t.SwitchOff or Color3.fromRGB(24, 32, 48))
+        end)
+
+        if lib and lib.AntiAFK and lib.AntiAFK.GetDefault then
+            local unsub = lib.AntiAFK:GetDefault():OnChanged(function(st, md)
+                if ctx.IsAlive then
+                    syncAntiAfkVisual(st, md, true)
+                end
+            end)
+            table.insert(ctx.Connections, { Disconnect = unsub })
+        end
+
+        table.insert(ctx.Connections, antiAfkBtn.MouseButton1Click:Connect(function()
+            local nextState = not WinObj:IsAntiAFKEnabled()
+            local okState, mode = WinObj:SetAntiAFK(nextState)
+            syncAntiAfkVisual(okState, mode, true)
+            if opts.OnAntiAFKChanged then
+                pcall(opts.OnAntiAFKChanged, okState, mode)
+            end
+        end))
 
         sldrUI.Bg = Instance.new("Frame", setPg)
         sldrUI.Bg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -1940,6 +2037,31 @@ function Window:Create(lib, config)
         syncWindowBlur(false)
     end
 
+    function WinObj:SetAntiAFK(enabled)
+        if lib and lib.SetAntiAFK then
+            return lib:SetAntiAFK(enabled == true)
+        end
+        return false, "off"
+    end
+
+    function WinObj:IsAntiAFKEnabled()
+        if lib and lib.IsAntiAFKEnabled then
+            return lib:IsAntiAFKEnabled()
+        end
+        return false
+    end
+
+    function WinObj:GetAntiAFKMode()
+        if lib and lib.GetAntiAFKMode then
+            return lib:GetAntiAFKMode()
+        end
+        return "off"
+    end
+
+    if config.AntiAFK == true then
+        WinObj:SetAntiAFK(true)
+    end
+
     function WinObj:Destroy()
         ctx.IsAlive = false
         deferInitialBlur = false
@@ -1969,6 +2091,9 @@ function Window:Create(lib, config)
             pcall(function() conn:Disconnect() end)
         end
         table.clear(ctx.Connections)
+        if lib and lib.AntiAFK and lib.AntiAFK.GetDefault then
+            pcall(function() lib.AntiAFK:GetDefault():Disable() end)
+        end
         if mainUI then
             pcall(function() mainUI:Destroy() end)
         end

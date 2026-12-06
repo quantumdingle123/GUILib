@@ -4,7 +4,7 @@
 -- ==============================================================================
 
 local SyntaxisLib = {
-    Version = "2.5.0",
+    Version = "2.6.0",
     RepoBaseUrl = "https://raw.githubusercontent.com/quantumdingle123/GUILib/main/src/"
 }
 
@@ -153,6 +153,12 @@ if okIsland and islandMod then
 elseif not okIsland then
     warn("[SyntaxisLib] Optional module ScheduleIsland unavailable: " .. tostring(islandMod))
 end
+local okAntiAFK, antiAfkMod = pcall(loadModule, "AntiAFK")
+if okAntiAFK and antiAfkMod then
+    SyntaxisLib.AntiAFK = antiAfkMod
+elseif not okAntiAFK then
+    warn("[SyntaxisLib] Optional module AntiAFK unavailable: " .. tostring(antiAfkMod))
+end
 
 function SyntaxisLib:CreateLoader(config)
     return self.Loader.new(self, config)
@@ -180,6 +186,28 @@ function SyntaxisLib:CreateScheduleIsland(config)
         return nil
     end
     return self.ScheduleIsland.new(self, config)
+end
+
+function SyntaxisLib:SetAntiAFK(enabled)
+    if not self.AntiAFK or not self.AntiAFK.GetDefault then
+        warn("[SyntaxisLib] AntiAFK module is not loaded.")
+        return false, "off"
+    end
+    return self.AntiAFK:GetDefault():SetEnabled(enabled == true)
+end
+
+function SyntaxisLib:IsAntiAFKEnabled()
+    if not self.AntiAFK or not self.AntiAFK.GetDefault then
+        return false
+    end
+    return self.AntiAFK:GetDefault():IsEnabled()
+end
+
+function SyntaxisLib:GetAntiAFKMode()
+    if not self.AntiAFK or not self.AntiAFK.GetDefault then
+        return "off"
+    end
+    return self.AntiAFK:GetDefault():GetMode()
 end
 
 function SyntaxisLib:CreateWindow(config)
