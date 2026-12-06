@@ -692,7 +692,16 @@ function StatusBar:Create(ctx, config)
         local viewH = math.max(viewSize.Y, 1)
         if viewSize.X <= 0 or viewSize.Y <= 0 then return end
 
-        local nextScale = math.min(1, math.max(0.72, (viewW - (EDGE_MARGIN * 2)) / pillWidth))
+        -- Responsive scaling: full 1.0x on desktop, compact on mobile / narrow screens
+        -- so StatusBar stays tucked top-right and never collides with top-center HUDs.
+        local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+        local isCompactScreen = isTouchOnly or viewW <= 960 or viewH <= 500
+        local maxAllowedW = isCompactScreen and (viewW * 0.275) or (viewW - (EDGE_MARGIN * 2))
+        local rawScale = maxAllowedW / math.max(pillWidth, 1)
+        if isCompactScreen then
+            rawScale = math.min(rawScale, 0.78)
+        end
+        local nextScale = math.clamp(rawScale, 0.56, 1)
         uiScale.Scale = nextScale
 
         local scaledW = pillWidth * nextScale
@@ -700,8 +709,9 @@ function StatusBar:Create(ctx, config)
         if hasDragged then
             applyClampedNormalizedPos(normRight * viewW, normTop * viewH, viewW, viewH, scaledW, scaledH)
         elseif not hasCustomPos then
+            local rightMargin = isCompactScreen and 8 or 14
             root.AnchorPoint = Vector2.new(1, 0)
-            root.Position = UDim2.new(1, -14, 0, computeDefaultTopOffset(screenGui, scaledH))
+            root.Position = UDim2.new(1, -rightMargin, 0, computeDefaultTopOffset(screenGui, scaledH))
         end
     end
 

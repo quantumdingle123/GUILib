@@ -934,7 +934,14 @@ function ScheduleIsland:_step(dt)
         self._pillCorner.CornerRadius = UDim.new(0, math.max(8, math.floor(self._curR + 0.5)))
     end
     if self._uiScale then
-        self._uiScale.Scale = math.clamp(self._curScale, 0.90, 1.06)
+        -- Responsive mobile scale so top-center pill never crowds top-left icons or top-right StatusBar
+        local vp = self._gui and self._gui.AbsoluteSize or Vector2.new(1280, 720)
+        local vw = math.max(vp.X, 1)
+        local vh = math.max(vp.Y, 1)
+        local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+        local isCompact = isTouchOnly or vw <= 960 or vh <= 500
+        local respScale = isCompact and math.clamp((vw * 0.27) / COMPACT_W, 0.68, 0.86) or 1
+        self._uiScale.Scale = math.clamp(self._curScale * respScale, 0.62, 1.06)
     end
 
     -- 2. 60 FPS smooth monotonic Rainbow sync
