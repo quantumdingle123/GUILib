@@ -722,7 +722,7 @@ end
 
 function ScheduleIsland:_getNextIndex(offset)
     local n = #self._queue
-    if n <= 1 then return nil end
+    if n <= 1 or offset >= n then return nil end
     local idx = self._currentIndex + offset
     if self._loop then
         return ((idx - 1) % n) + 1
