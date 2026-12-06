@@ -4,7 +4,7 @@
 -- ==============================================================================
 
 local SyntaxisLib = {
-    Version = "2.4.0",
+    Version = "2.5.0",
     RepoBaseUrl = "https://raw.githubusercontent.com/quantumdingle123/GUILib/main/src/"
 }
 
@@ -147,6 +147,12 @@ if okFOV and fovMod then
 elseif not okFOV then
     warn("[SyntaxisLib] Optional module FOV unavailable: " .. tostring(fovMod))
 end
+local okIsland, islandMod = pcall(loadModule, "ScheduleIsland")
+if okIsland and islandMod then
+    SyntaxisLib.ScheduleIsland = islandMod
+elseif not okIsland then
+    warn("[SyntaxisLib] Optional module ScheduleIsland unavailable: " .. tostring(islandMod))
+end
 
 function SyntaxisLib:CreateLoader(config)
     return self.Loader.new(self, config)
@@ -166,6 +172,14 @@ function SyntaxisLib:CreateFOV(config)
         return nil
     end
     return self.FOV.new(self, config)
+end
+
+function SyntaxisLib:CreateScheduleIsland(config)
+    if not self.ScheduleIsland then
+        warn("[SyntaxisLib] ScheduleIsland module is not loaded.")
+        return nil
+    end
+    return self.ScheduleIsland.new(self, config)
 end
 
 function SyntaxisLib:CreateWindow(config)
