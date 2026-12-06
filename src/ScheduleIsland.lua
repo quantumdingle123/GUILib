@@ -490,17 +490,17 @@ function ScheduleIsland:_buildUI()
     upNextHdr.Parent = drawer
     self._upNextHdr = upNextHdr
 
-    -- Queue rows container (up to 3 upcoming tasks)
+    -- Queue rows container (up to 3 upcoming in view mode; up to 4 including #1 in Edit mode)
     local queueList = Instance.new("Frame")
     queueList.Name = "QueueList"
     queueList.Position = UDim2.new(0, 14, 0, 22)
-    queueList.Size = UDim2.new(1, -28, 0, 72)
+    queueList.Size = UDim2.new(1, -28, 0, 94)
     queueList.BackgroundTransparency = 1
     queueList.ZIndex = 5
     queueList.Parent = drawer
     self._queueRows = {}
 
-    for i = 1, 3 do
+    for i = 1, 4 do
         local row = Instance.new("Frame")
         row.Name = "QueueRow_" .. i
         row.Position = UDim2.new(0, 0, 0, (i - 1) * 23)
@@ -819,11 +819,24 @@ function ScheduleIsland:_getNextIndex(offset)
     end
 end
 
+function ScheduleIsland:_getEditSlotIndex(slot)
+    local n = #self._queue
+    if n == 0 or slot < 1 or slot > n then return nil end
+    if slot == 1 then
+        return self._currentIndex
+    end
+    return self:_getNextIndex(slot - 1)
+end
+
 function ScheduleIsland:_computeExpandedHeight()
     local shown = 0
-    for i = 1, 3 do
-        if self:_getNextIndex(i) ~= nil then
-            shown = shown + 1
+    if self._editing then
+        shown = math.min(4, #self._queue)
+    else
+        for i = 1, 3 do
+            if self:_getNextIndex(i) ~= nil then
+                shown = shown + 1
+            end
         end
     end
     local queueH = (shown > 0) and (shown * 23 + 26) or 26
@@ -916,6 +929,9 @@ function ScheduleIsland:SetEditing(editing)
         end
     end
     self:_refreshQueueRows()
+    if self._expanded then
+        self._tgtH = self:_computeExpandedHeight()
+    end
 end
 
 function ScheduleIsland:IsEditing()
@@ -924,14 +940,23 @@ end
 
 function ScheduleIsland:_moveQueueRow(rowSlot, delta)
     if not self._editing then return end
+    local maxSlots = math.min(4, #self._queue)
     local targetSlot = rowSlot + delta
-    if targetSlot < 1 or targetSlot > 3 then return end
-    local idxA = self:_getNextIndex(rowSlot)
-    local idxB = self:_getNextIndex(targetSlot)
+    if targetSlot < 1 or targetSlot > maxSlots then return end
+    local idxA = self:_getEditSlotIndex(rowSlot)
+    local idxB = self:_getEditSlotIndex(targetSlot)
     if not idxA or not idxB or idxA == idxB then return end
 
-    -- Swap tasks in queue
+    -- Swap tasks in queue; if #1 changed, restart timer for the new #1 active task
+    local touchesActive = (idxA == self._currentIndex or idxB == self._currentIndex)
     self._queue[idxA], self._queue[idxB] = self._queue[idxB], self._queue[idxA]
+    if touchesActive then
+        self._elapsed = 0
+        local newActive = self._queue[self._currentIndex]
+        if newActive and type(self._onTaskChanged) == "function" then
+            pcall(self._onTaskChanged, newActive, self._currentIndex)
+        end
+    end
     self:_refreshDisplay()
 
     -- Smooth 180ms swap slide animation + subtle highlight pulse on the moved row
@@ -966,20 +991,33 @@ function ScheduleIsland:_moveQueueRow(rowSlot, delta)
 end
 
 function ScheduleIsland:_refreshQueueRows()
+    local isEdit = (self._editing == true) and (#self._queue > 1)
     local visibleCount = 0
-    for i = 1, 3 do
-        if self:_getNextIndex(i) ~= nil then
-            visibleCount = visibleCount + 1
+    if isEdit then
+        visibleCount = math.min(4, #self._queue)
+    else
+        for i = 1, 3 do
+            if self:_getNextIndex(i) ~= nil then
+                visibleCount = visibleCount + 1
+            end
         end
     end
-    local isEdit = (self._editing == true) and (visibleCount > 1)
-    for i = 1, 3 do
+
+    for i = 1, 4 do
         local rowInfo = self._queueRows[i]
-        local idx = self:_getNextIndex(i)
+        local idx = nil
+        if isEdit then
+            if i <= visibleCount then
+                idx = self:_getEditSlotIndex(i)
+            end
+        elseif i <= 3 then
+            idx = self:_getNextIndex(i)
+        end
+
         if idx and self._queue[idx] then
             local t = self._queue[idx]
             rowInfo.Row.Visible = true
-            rowInfo.Idx.Text = "#" .. (i + 1)
+            rowInfo.Idx.Text = isEdit and ("#" .. i) or ("#" .. (i + 1))
             rowInfo.Name.Text = t.Name
             rowInfo.Name.Size = isEdit and UDim2.new(1, -76, 1, 0) or UDim2.new(1, -86, 1, 0)
             rowInfo.Dur.Text = t.Duration and formatClock(t.Duration) or "Live"
