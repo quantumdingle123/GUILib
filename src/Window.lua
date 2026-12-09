@@ -328,15 +328,16 @@ function Window:Create(lib, config)
         searchStroke.Color = mutedStroke(activeTheme.Stroke, 0.55)
         searchStroke.Transparency = 0.38
 
-        local searchIcon = Instance.new("TextLabel", searchHolder)
+        local searchIcon = Instance.new("ImageLabel", searchHolder)
         searchIcon.Name = "Icon"
-        searchIcon.Size = UDim2.new(0, 20, 1, 0)
-        searchIcon.Position = UDim2.new(0, 6, 0, 0)
+        searchIcon.AnchorPoint = Vector2.new(0, 0.5)
+        searchIcon.Size = UDim2.new(0, 13, 0, 13)
+        searchIcon.Position = UDim2.new(0, 9, 0.5, 0)
         searchIcon.BackgroundTransparency = 1
-        searchIcon.Font = Enum.Font.GothamMedium
-        searchIcon.TextSize = 11
-        searchIcon.TextColor3 = Color3.fromRGB(180, 205, 240)
-        searchIcon.Text = "🔍"
+        searchIcon.BorderSizePixel = 0
+        searchIcon.Image = "rbxassetid://117573377085352"
+        searchIcon.ImageColor3 = Color3.fromRGB(185, 210, 240)
+        searchIcon.ScaleType = Enum.ScaleType.Fit
         searchIcon.Active = false
         searchIcon.ZIndex = 6
 
